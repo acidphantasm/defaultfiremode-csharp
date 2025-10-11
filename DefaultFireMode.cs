@@ -7,7 +7,7 @@ using SPTarkov.Server.Core.Models.Spt.Mod;
 using SPTarkov.Server.Core.Models.Utils;
 using SPTarkov.Server.Core.Services;
 
-namespace _2EditDatabase;
+namespace _defaultFireMode;
 
 /// <summary>
 /// This is the replacement for the former package.json data. This is required for all mods.
@@ -53,7 +53,6 @@ public class DefaultFireMode(
     
     private void EditWeapFireType()
     {
-        // Let's edit settings in the GLOBALS file (database/globals.json)
         var items = databaseService.GetItems();
 
         foreach (var (id, item) in items)
