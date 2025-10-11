@@ -29,7 +29,7 @@ public record ModMetadata : AbstractModMetadata
     public override string Name { get; init; } = "Default Firemode Fixer";
     public override string Author { get; init; } = "acidphantasm";
     public override List<string>? Contributors { get; init; }
-    public override SemanticVersioning.Version Version { get; init; } = new("1.0.0");
+    public override SemanticVersioning.Version Version { get; init; } = new("2.0.0");
     public override SemanticVersioning.Range SptVersion { get; init; } = new("~4.0.0");
     public override List<string>? Incompatibilities { get; init; }
     public override Dictionary<string, SemanticVersioning.Range>? ModDependencies { get; init; }
@@ -40,7 +40,6 @@ public record ModMetadata : AbstractModMetadata
 
 [Injectable(TypePriority = OnLoadOrder.PostDBModLoader + 1)]
 public class DefaultFireMode(
-    ISptLogger<DefaultFireMode> logger,
     DatabaseService databaseService,
     ItemHelper itemHelper)
     : IOnLoad
