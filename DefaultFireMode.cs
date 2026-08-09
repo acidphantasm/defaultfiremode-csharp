@@ -1,62 +1,63 @@
-using SPTarkov.DI.Annotations;
-using SPTarkov.Server.Core.DI;
-using SPTarkov.Server.Core.Helpers;
-using SPTarkov.Server.Core.Models.Spt.Mod;
-using SPTarkov.Server.Core.Services;
-
 namespace DefaultFireModeFixer;
 
-/// <summary>
-/// This is the replacement for the former package.json data. This is required for all mods.
-///
-/// This is where we define all the metadata associated with this mod.
-/// You don't have to do anything with it, other than fill it out.
-/// All properties must be overriden, properties you don't use may be left null.
-/// It is read by the mod loader when this mod is loaded.
-/// </summary>
-public record ModMetadata : AbstractModMetadata
-{
-    /// <summary>
-    /// Any string can be used for a modId, but it should ideally be unique and not easily duplicated
-    /// a 'bad' ID would be: "mymod", "mod1", "questmod"
-    /// It is recommended (but not mandatory) to use the reverse domain name notation,
-    /// see: https://docs.oracle.com/javase/tutorial/java/package/namingpkgs.html
-    /// </summary>
-    public override string ModGuid { get; init; } = "com.acidphantasm.defaultfiremode";
-    public override string Name { get; init; } = "Default Firemode Fixer";
-    public override string Author { get; init; } = "acidphantasm";
-    public override List<string>? Contributors { get; init; }
-    public override SemanticVersioning.Version Version { get; init; } = new("2.0.0");
-    public override SemanticVersioning.Range SptVersion { get; init; } = new("~4.0.0");
-    public override List<string>? Incompatibilities { get; init; }
-    public override Dictionary<string, SemanticVersioning.Range>? ModDependencies { get; init; }
-    public override string? Url { get; init; }
-    public override bool? IsBundleMod { get; init; }
-    public override string? License { get; init; } = "MIT";
-}
+using SPTarkov.DI.Annotations;
+using SPTarkov.Server.Core.DI;
+using SPTarkov.Server.Core.Helpers.Items;
+using SPTarkov.Server.Core.Models.Eft.Common.Tables;
+using SPTarkov.Server.Core.Models.Enums;
+using SPTarkov.Server.Core.Models.Spt.Tables;
 
-[Injectable(TypePriority = OnLoadOrder.PostDBModLoader + 1)]
+[Injectable(TypePriority = OnLoadOrder.PostLoad + 1337)]
 public class DefaultFireMode(
-    DatabaseService databaseService,
+    TemplateTable templateTable,
+    TradersTable tradersTable,
     ItemHelper itemHelper)
     : IOnLoad
 {
     
-    public Task OnLoad()
+    public Task OnLoadAsync(CancellationToken token)
     {
-        EditWeapFireType();
+        SortWeaponFireType();
+        FixTraderAssorts();
         return Task.CompletedTask;
     }
-    
-    private void EditWeapFireType()
-    {
-        var items = databaseService.GetItems();
 
-        foreach (var (id, item) in items)
+    private void SortWeaponFireType()
+    {
+        var items = templateTable.Items;
+
+        foreach (var (_, item) in items)
         {
             if (itemHelper.IsOfBaseclass(item.Id, BaseClasses.WEAPON) && item.Properties?.WeapFireType != null)
             {
                 item.Properties.WeapFireType = item.Properties.WeapFireType.OrderByDescending((x) => x.Length).ToHashSet();
+            }
+        }
+    }
+    
+    private void FixTraderAssorts()
+    {
+        foreach (var trader in tradersTable.Values)
+        {
+            foreach (var item in trader.Assort.Items)
+            {
+                if (!itemHelper.IsItemInDb(item.Template) ||
+                    !itemHelper.IsOfBaseclass(item.Template, BaseClasses.WEAPON))
+                {
+                    continue;
+                }
+
+                var itemWeapFireType = itemHelper.GetItem(item.Template).Value?.Properties?.WeapFireType;
+
+                if (itemWeapFireType == null || !itemWeapFireType.Contains("fullauto"))
+                {
+                    continue;
+                }
+
+                item.Upd ??= new Upd();
+                item.Upd.FireMode ??= new UpdFireMode();
+
+                item.Upd.FireMode.FireMode = "fullauto";
             }
         }
     }
